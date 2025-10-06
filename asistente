@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis de Labiales Veganos con IA</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <style>
+        /* Estilos personalizados para la aplicación */
+        body {
+            font-family: 'Inter', sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #fce3e7 0%, #ffffff 100%); /* Suave degradado rosado/blanco */
+        }
+        .container-card {
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        .loading-animation {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-left-color: #f67280; /* Color de acento */
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        /* Estilo base para las estrellas SVG */
+        .star {
+            cursor: pointer;
+            transition: color 0.2s, transform 0.1s;
+        }
+        /* Estado de las estrellas al pasar el ratón o estar seleccionadas */
+        .star:hover {
+            transform: scale(1.1);
+        }
+        .star.selected {
+            color: #fcd34d; /* Amarillo brillante de Tailwind (yellow-400) */
+        }
+        /* Clase para indicar botón principal deshabilitado por feedback pendiente */
+        .feedback-required {
+            background-color: #9ca3af !important; /* gray-400 */
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4 sm:p-8">
+
+    <div id="app-container" class="container-card bg-white p-6 sm:p-10 rounded-xl w-full max-w-4xl">
+
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-[#f67280] mb-3 text-center">
+            💄 Asistente de Labiales Veganos
+        </h1>
+        <p class="text-xs text-center text-gray-400 mb-6">
+            Tu ID de usuario: <span id="currentUserId" class="font-mono font-bold text-gray-500">Cargando...</span>
+        </p>
+        
+        <p class="text-center text-gray-600 mb-8">
+            Sube tu foto, responde unas preguntas y recibe una recomendación de labial 100% personalizada.
+        </p>
+
+        <form id="beautyForm" class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+
+            <!-- Columna 1: Carga de Imagen y Formulario -->
+            <div class="space-y-6">
+                
+                <div class="p-5 border-2 border-dashed border-[#f67280]/50 rounded-lg text-center bg-pink-50/50">
+                    <label for="imageUpload" class="block text-lg font-semibold text-gray-700 mb-3">Paso 1: Sube o Captura tu Foto <span class="text-red-500">*</span></label>
+                    <input type="file" id="imageUpload" accept="image/*" required class="w-full text-sm text-gray-500
+                        file:mr-4 file:py-2 file:px-4
+                        file:rounded-full file:border-0
+                        file:text-sm file:font-semibold
+                        file:bg-[#f67280] file:text-white
+                        hover:file:bg-[#e45a69] cursor-pointer
+                    ">
+                    <img id="previewImage" class="mt-4 mx-auto w-48 h-48 object-cover rounded-full shadow-md" src="https://placehold.co/192x192/fce3e7/f67280?text=Tu+Foto" onerror="this.src='https://placehold.co/192x192/fce3e7/f67280?text=Tu+Foto'">
+                    <p class="text-xs text-gray-400 mt-2">Asegúrate de que tu rostro y labios sean visibles.</p>
+                    <textarea id="base64Input" class="hidden"></textarea> <!-- Para almacenar el Base64 -->
+                </div>
+
+                <!-- Campos del Formulario -->
+                <label class="block">
+                    <span class="text-gray-700 font-medium">1. Nombres y apellidos <span class="text-red-500">*</span>:</span>
+                    <input type="text" id="nombreCompleto" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-3 border focus:border-[#f67280] focus:ring focus:ring-[#f67280]/50">
+                </label>
+                <label class="block">
+                    <span class="text-gray-700 font-medium">2. Gustos de moda y estilo personal <span class="text-red-500">*</span>:</span>
+                    <span class="text-xs text-gray-500 block mb-1">Ej: clásico, bohemio, minimalista, dramático, rockero, streetwear, etc.</span>
+                    <input type="text" id="gustosModa" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-3 border focus:border-[#f67280] focus:ring focus:ring-[#f67280]/50">
+                </label>
+                <label class="block">
+                    <span class="text-gray-700 font-medium">3. Edad (Opcional):</span>
+                    <input type="number" id="edad" min="1" max="120" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-3 border focus:border-[#f67280] focus:ring focus:ring-[#f67280]/50">
+                </label>
+                <label class="block">
+                    <span class="text-gray-700 font-medium">4. Tu color preferido <span class="text-red-500">*</span>:</span>
+                    <input type="text" id="colorPreferido" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-3 border focus:border-[#f67280] focus:ring focus:ring-[#f67280]/50">
+                </label>
+                <label class="block">
+                    <span class="text-gray-700 font-medium">5. Preocupación por cosméticos Cruelty-Free <span class="text-red-500">*</span>:</span>
+                    <select id="crueltyFree" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-3 border focus:border-[#f67280] focus:ring focus:ring-[#f67280]/50">
+                        <option value="" disabled selected>Selecciona una opción</option>
+                        <option value="Muy alta">Sí, es un factor decisivo (Muy alta)</option>
+                        <option value="Media">Me importa, pero no es decisivo (Media)</option>
+                        <option value="Baja">No es una preocupación para mí (Baja)</option>
+                    </select>
+                </label>
+
+                <button type="submit" id="submitBtn" class="w-full flex items-center justify-center bg-[#f67280] text-white py-3 px-4 rounded-full text-lg font-bold hover:bg-[#e45a69] transition duration-300 disabled:opacity-50">
+                    <div id="loading" class="hidden loading-animation mr-2"></div>
+                    <span id="buttonText">Generar Recomendación Personalizada</span>
+                </button>
+                
+            </div>
+
+            <!-- Columna 2: Resultados y Análisis -->
+            <div id="results" class="space-y-6 lg:sticky lg:top-8 lg:self-start bg-gray-50 p-6 rounded-lg border border-gray-200">
+                <h2 class="text-2xl font-bold text-gray-800 border-b pb-3 mb-4">✨ Recomendación de Labial</h2>
+
+                <!-- Tarjeta de Recomendación de Labial -->
+                <div id="recommendationCard" class="bg-white p-5 rounded-lg shadow-md border-l-4 border-purple-500 hidden">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-3">Tu Labial Ideal</h3>
+                    <div class="space-y-2 text-sm text-gray-600">
+                        <p><strong>Color Sugerido:</strong> <span id="res-color" class="font-medium text-purple-600">...</span>
+                            <span id="colorSwatch" class="inline-block w-4 h-4 ml-2 rounded-full border border-gray-300 align-middle"></span>
+                        </p>
+                        <p><strong>Tipo de Labial:</strong> <span id="res-tipo" class="font-medium text-purple-600">...</span></p>
+                    </div>
+                </div>
+
+                <!-- Recomendación Personalizada (Texto Libre) -->
+                <div id="personalMessageCard" class="bg-white p-5 rounded-lg shadow-xl border border-gray-200 hidden">
+                    <h3 class="text-xl font-semibold text-[#f67280] mb-3">Mensaje Personalizado</h3>
+                    <p id="res-mensaje" class="text-gray-700 leading-relaxed text-base"></p>
+                    
+                    <!-- Mensaje para alta preocupación Cruelty-Free -->
+                    <p id="res-cruelty-free-high" class="mt-4 text-xs font-bold text-green-600 hidden">
+                        ✅ Nota: ¡Tu recomendación es ideal para tu labial vegano/Cruelty-Free!
+                    </p>
+                    
+                    <!-- Mensaje de sugerencia para baja preocupación Cruelty-Free -->
+                    <p id="res-cruelty-free-low" class="mt-4 text-xs font-bold text-yellow-600 hidden">
+                        💡 Recordatorio: Considera apoyar iniciativas Cruelty-Free. ¡Es un paso pequeño con gran impacto!
+                    </p>
+                </div>
+
+                <!-- SECCIÓN DE FEEDBACK DE 1 A 5 ESTRELLAS -->
+                <div id="feedbackCard" class="bg-white p-5 rounded-lg shadow-md border-l-4 border-yellow-500 hidden">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-3">¡Valora tu Recomendación!</h3>
+                    <p class="text-sm text-gray-600 mb-4">Califica qué tan acertada fue la sugerencia (1 = Pobre, 5 = Excelente):</p>
+                    
+                    <div id="ratingStars" class="flex justify-center space-x-1 mb-4">
+                        <!-- Estrellas SVG de 1 a 5 -->
+                        <svg data-rating="1" class="star w-8 h-8 text-gray-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 .587l3.645 7.545 8.355 1.21-6.046 5.894 1.428 8.324L12 18.895l-7.382 3.823 1.428-8.324-6.046-5.894 8.355-1.21L12 .587z"/></svg>
+                        <svg data-rating="2" class="star w-8 h-8 text-gray-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 .587l3.645 7.545 8.355 1.21-6.046 5.894 1.428 8.324L12 18.895l-7.382 3.823 1.428-8.324-6.046-5.894 8.355-1.21L12 .587z"/></svg>
+                        <svg data-rating="3" class="star w-8 h-8 text-gray-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 .587l3.645 7.545 8.355 1.21-6.046 5.894 1.428 8.324L12 18.895l-7.382 3.823 1.428-8.324-6.046-5.894 8.355-1.21L12 .587z"/></svg>
+                        <svg data-rating="4" class="star w-8 h-8 text-gray-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 .587l3.645 7.545 8.355 1.21-6.046 5.894 1.428 8.324L12 18.895l-7.382 3.823 1.428-8.324-6.046-5.894 8.355-1.21L12 .587z"/></svg>
+                        <svg data-rating="5" class="star w-8 h-8 text-gray-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 .587l3.645 7.545 8.355 1.21-6.046 5.894 1.428 8.324L12 18.895l-7.382 3.823 1.428-8.324-6.046-5.894 8.355-1.21L12 .587z"/></svg>
+                    </div>
+                    
+                    <button id="feedbackSubmitBtn" class="w-full bg-green-500 text-white py-2 px-4 rounded-full font-bold hover:bg-green-600 transition duration-300 disabled:opacity-50">
+                        Enviar Calificación
+                    </button>
+                    <div id="feedbackMessage" class="mt-3 text-sm text-center text-green-700 font-medium hidden">¡Calificación enviada! Gracias por ayudarnos a mejorar.</div>
+                </div>
+                
+                <p id="initialMessage" class="text-center text-gray-400 p-10">
+                    Sube tu imagen y completa el formulario para obtener tu análisis.
+                </p>
+
+                <!-- Mensaje de Error (si ocurre) -->
+                <div id="errorMessage" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+                    <strong class="font-bold">¡Error!</strong>
+                    <span class="block sm:inline" id="errorText">Hubo un problema al procesar tu solicitud.</span>
+                </div>
+            </div>
+            
+        </form>
+
+    </div>
+
+    <script type="module">
+        // Importaciones de Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, addDoc, setDoc, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Configuración e Inicialización de Firebase ---
+        const API_KEY = "";
+        const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${API_KEY}`;
+        const MAX_RETRIES = 5;
+
+        // Variables de Firebase y Estado
+        let app;
+        let db;
+        let auth;
+        let userId = 'unknown';
+        let isAuthReady = false;
+        let lastAnalysisDocId = null; // Para vincular el feedback al documento
+        let currentRating = 0; 
+        let lastAnalysisResult = {}; // Almacena el resultado JSON del labial
+        let lastFormData = {}; // Almacena los datos del formulario
+
+        // Carga de variables de entorno (OBLIGATORIO)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        // Elementos del DOM
+        const form = document.getElementById('beautyForm');
+        const imageUpload = document.getElementById('imageUpload');
+        const previewImage = document.getElementById('previewImage');
+        const base64Input = document.getElementById('base64Input');
+        const submitBtn = document.getElementById('submitBtn');
+        const loading = document.getElementById('loading');
+        const buttonText = document.getElementById('buttonText');
+        const errorMessage = document.getElementById('errorMessage');
+        const errorText = document.getElementById('errorText');
+        const initialMessage = document.getElementById('initialMessage');
+        const recommendationCard = document.getElementById('recommendationCard');
+        const personalMessageCard = document.getElementById('personalMessageCard');
+        const resCrueltyFreeHigh = document.getElementById('res-cruelty-free-high');
+        const resCrueltyFreeLow = document.getElementById('res-cruelty-free-low');
+        const currentUserIdDisplay = document.getElementById('currentUserId');
+        
+        // Elementos de Feedback
+        const feedbackCard = document.getElementById('feedbackCard');
+        const feedbackSubmitBtn = document.getElementById('feedbackSubmitBtn');
+        const feedbackMessage = document.getElementById('feedbackMessage');
+        const stars = Array.from(document.querySelectorAll('.star'));
+
+        // Inicialización de Firebase y Autenticación
+        async function initFirebaseAndAuth() {
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        currentUserIdDisplay.textContent = userId;
+                        isAuthReady = true;
+                    } else {
+                        // Intentar autenticación (custom o anónima)
+                        try {
+                            if (initialAuthToken) {
+                                await signInWithCustomToken(auth, initialAuthToken);
+                            } else {
+                                await signInAnonymously(auth);
+                            }
+                        } catch (e) {
+                            console.error("Firebase Auth Falló:", e);
+                            currentUserIdDisplay.textContent = "Error de Auth";
+                            isAuthReady = true; // Permite que el app corra con ID desconocido
+                        }
+                    }
+                });
+
+            } catch (error) {
+                console.error("Error al inicializar Firebase:", error);
+                isAuthReady = true;
+            }
+        }
+        
+        // Llama a la inicialización al cargar la página
+        initFirebaseAndAuth();
+
+        // --- Funciones de Utilidad de Firebase ---
+
+        function getAnalysisCollectionRef() {
+            // Ruta para almacenamiento privado: /artifacts/{appId}/users/{userId}/analysis_history
+            return collection(db, `artifacts/${appId}/users/${userId}/analysis_history`);
+        }
+
+        /**
+         * Loguea el resultado del análisis inicial en Firestore.
+         * @returns {string} El ID del documento creado.
+         */
+        async function logAnalysisToFirestore(formData, analysisResult) {
+            if (!isAuthReady) {
+                console.warn("Firebase no está listo. Saltando el registro.");
+                return null;
+            }
+            try {
+                const docRef = await addDoc(getAnalysisCollectionRef(), {
+                    userId: userId,
+                    timestamp: serverTimestamp(),
+                    input_data: formData,
+                    analysis_result: analysisResult,
+                    feedback_rating: null, // Inicialmente nulo
+                    image_uploaded: true,
+                });
+                console.log("Análisis registrado con ID: ", docRef.id);
+                return docRef.id;
+            } catch (e) {
+                console.error("Error al registrar el análisis en Firestore:", e);
+                return null;
+            }
+        }
+
+        /**
+         * Actualiza el documento de análisis con la calificación de feedback.
+         */
+        async function updateFeedbackInFirestore(docId, rating) {
+            if (!isAuthReady || !docId) {
+                console.warn("Firebase o ID de documento no listos. Saltando la actualización de feedback.");
+                return;
+            }
+            try {
+                // Obtener referencia al documento específico
+                const docRef = doc(db, `artifacts/${appId}/users/${userId}/analysis_history`, docId);
+                await setDoc(docRef, { feedback_rating: rating }, { merge: true });
+                console.log("Feedback registrado para el documento: ", docId);
+            } catch (e) {
+                console.error("Error al actualizar el feedback en Firestore:", e);
+            }
+        }
+        
+        // --- Handlers de Eventos ---
+
+        // 1. Manejo de la carga de imagen
+        imageUpload.addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImage.src = e.target.result;
+                    const base64Data = e.target.result.split(',')[1];
+                    base64Input.value = base64Data;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // 2. Manejo del envío del formulario principal
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            if (!isAuthReady) {
+                showError("La aplicación aún se está conectando. Por favor, espera un momento y vuelve a intentarlo.");
+                return;
+            }
+
+            // Ocultar resultados previos
+            recommendationCard.classList.add('hidden');
+            personalMessageCard.classList.add('hidden');
+            feedbackCard.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            initialMessage.classList.remove('hidden');
+            feedbackMessage.classList.add('hidden');
+            
+            submitBtn.disabled = true;
+            submitBtn.classList.remove('feedback-required');
+
+            const base64Data = base64Input.value;
+            if (!base64Data) {
+                showError("Por favor, sube una imagen de tu rostro antes de continuar.");
+                submitBtn.disabled = false;
+                return;
+            }
+
+            lastFormData = {
+                nombre: document.getElementById('nombreCompleto').value,
+                gustosModa: document.getElementById('gustosModa').value,
+                edad: document.getElementById('edad').value,
+                colorPreferido: document.getElementById('colorPreferido').value,
+                crueltyFree: document.getElementById('crueltyFree').value,
+            };
+
+            setLoading(true);
+
+            try {
+                const result = await generateLipstickRecommendation(base64Data, lastFormData);
+                lastAnalysisResult = result.analysis;
+                
+                // 1. Registrar el resultado en Firestore
+                lastAnalysisDocId = await logAnalysisToFirestore(lastFormData, lastAnalysisResult);
+                
+                // 2. Mostrar resultados en la UI
+                displayResults(result, lastFormData.crueltyFree);
+                
+                // 3. Preparar feedback
+                resetRating();
+
+            } catch (error) {
+                console.error("Error general:", error);
+                showError("No pudimos procesar la imagen y la información. Intenta con otra foto.");
+            } finally {
+                setLoading(false); 
+            }
+        });
+
+        // 3. Lógica de Interacción de Estrellas
+        stars.forEach(star => {
+            star.addEventListener('click', function() {
+                const rating = parseInt(this.getAttribute('data-rating'));
+                setRating(rating);
+            });
+            star.addEventListener('mouseover', function() {
+                highlightStars(parseInt(this.getAttribute('data-rating')));
+            });
+            star.addEventListener('mouseout', function() {
+                if (currentRating === 0) {
+                    stars.forEach(s => s.classList.remove('selected'));
+                } else {
+                    highlightStars(currentRating);
+                }
+            });
+        });
+
+        function highlightStars(rating) {
+            stars.forEach(star => {
+                const starRating = parseInt(star.getAttribute('data-rating'));
+                if (starRating <= rating) {
+                    star.classList.add('selected');
+                } else {
+                    star.classList.remove('selected');
+                }
+            });
+        }
+
+        function setRating(rating) {
+            currentRating = rating;
+            highlightStars(rating);
+            feedbackSubmitBtn.disabled = false;
+        }
+
+        function resetRating() {
+            currentRating = 0;
+            stars.forEach(s => s.classList.remove('selected'));
+            feedbackSubmitBtn.disabled = true;
+            feedbackMessage.classList.add('hidden');
+        }
+
+        // 4. Lógica de Envío de Feedback (REGISTRA EN FIRESTORE Y RE-HABILITA EL BOTÓN PRINCIPAL)
+        feedbackSubmitBtn.addEventListener('click', async function() {
+            if (currentRating > 0) {
+                
+                // 1. Enviar calificación a Firestore
+                await updateFeedbackInFirestore(lastAnalysisDocId, currentRating);
+
+                // 2. Bloquear UI de feedback y mostrar mensaje de gracias
+                feedbackMessage.classList.remove('hidden');
+                feedbackSubmitBtn.disabled = true;
+                stars.forEach(star => star.style.pointerEvents = 'none');
+                
+                // 3. Re-habilitar el botón principal para un nuevo análisis
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('feedback-required');
+                submitBtn.classList.add('bg-[#f67280]', 'hover:bg-[#e45a69]');
+                buttonText.textContent = 'Generar Nueva Recomendación';
+            }
+        });
+
+        // --- Funciones de Utilidad (API y Resultados) ---
+
+        function setLoading(isLoading) {
+            loading.classList.toggle('hidden', !isLoading);
+            if (isLoading) {
+                buttonText.textContent = 'Analizando...';
+            } else if (submitBtn.classList.contains('feedback-required')) {
+                buttonText.textContent = '¡Califica la sugerencia para continuar!';
+            } else {
+                buttonText.textContent = 'Generar Recomendación Personalizada';
+            }
+        }
+
+        function showError(message) {
+            errorText.textContent = message;
+            errorMessage.classList.remove('hidden');
+            initialMessage.classList.add('hidden');
+        }
+
+        // 5. Función para llamar a la API de Gemini para la recomendación de labial
+        async function generateLipstickRecommendation(base64Data, formData) {
+            const systemPrompt = `Actúa como una experta en colorimetría, maquillaje y cuidado de la piel, especializada en productos veganos y Cruelty-Free.
+                Tu tarea es analizar la imagen y la información del formulario para generar una recomendación de labial.
+
+                INSTRUCCIONES DE ANÁLISIS:
+                1. Analiza la imagen para determinar el tono de piel (cálido, frío, neutro) y la salud de los labios (hidratados, secos, agrietados).
+                2. Usa la información del formulario (gustos, edad, color preferido, preocupación ética) para generar la recomendación final.
+                3. La recomendación debe ser retornada **EXCLUSIVAMENTE** en el formato JSON a continuación.
+
+                FORMATO DE RESPUESTA JSON REQUERIDO:
+                {
+                  "color_ideal": "El nombre del color de labial sugerido (ej. Rojo Ladrillo Cálido)",
+                  "color_ideal_hex": "El código HEX aproximado de ese color (ej. #A52A2A)",
+                  "tipo_labial": "El tipo de acabado sugerido basado en la salud de los labios y las tendencias (ej. Acabado Cremoso e Hidratante, Bálsamo con Color, Mate de Larga Duración)",
+                  "analisis_piel": "Breve descripción del tono de piel aparente y subtono (Solo para uso interno, no visible al usuario)",
+                  "analisis_labios": "Breve diagnóstico sobre la salud y apariencia de los labios (Solo para uso interno, no visible al usuario)"
+                }
+
+                MENSAJE PERSONALIZADO:
+                Luego del bloque JSON, crea un párrafo de texto libre (Máximo 3 oraciones), creando un mensaje personalizado y motivador para la usuaria basado en su análisis y estilo.
+                `;
+
+            const userQuery = `
+                Datos del Usuario:
+                - Nombre: ${formData.nombre}
+                - Edad: ${formData.edad}
+                - Estilo de Moda: ${formData.gustosModa}
+                - Color Preferido: ${formData.colorPreferido}
+                - Preocupación Cruelty-Free: ${formData.crueltyFree}
+                
+                Con base en la imagen adjunta y la información proporcionada, realiza el análisis y genera la recomendación JSON y el mensaje personalizado.
+            `;
+
+            const payload = {
+                contents: [
+                    {
+                        role: "user",
+                        parts: [
+                            { text: userQuery },
+                            {
+                                inlineData: {
+                                    mimeType: "image/jpeg",
+                                    data: base64Data
+                                }
+                            }
+                        ]
+                    }
+                ],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                }
+            };
+
+            for (let i = 0; i < MAX_RETRIES; i++) {
+                try {
+                    const response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    
+                    if (result.candidates && result.candidates.length > 0 && result.candidates[0].content && result.candidates[0].content.parts && result.candidates[0].content.parts.length > 0) {
+                        const fullText = result.candidates[0].content.parts[0].text;
+                        
+                        const jsonMatch = fullText.match(/```json\s*([\s\S]*?)\s*```/i);
+                        const jsonString = jsonMatch ? jsonMatch[1] : null;
+                        
+                        const textMatch = fullText.replace(jsonMatch ? jsonMatch[0] : '', '').trim();
+                        
+                        let parsedJson;
+                        try {
+                            parsedJson = jsonString ? JSON.parse(jsonString) : {};
+                        } catch (e) {
+                            console.warn("JSON parse failed, using raw text for parsing logic.", e);
+                            parsedJson = {};
+                        }
+
+                        return { analysis: parsedJson, message: textMatch };
+                    } else {
+                        throw new Error("Respuesta de la IA vacía o incompleta.");
+                    }
+                } catch (error) {
+                    if (i === MAX_RETRIES - 1) throw error;
+                    await new Promise(resolve => setTimeout(resolve, Math.pow(2, i) * 1000));
+                }
+            }
+        }
+        
+        // 6. Función para mostrar los resultados en la UI (Labial)
+        function displayResults(data, crueltyFreePreference) {
+            initialMessage.classList.add('hidden');
+            
+            const analysis = data.analysis;
+            const message = data.message;
+            
+            // Actualizar Tarjeta de Recomendación de Labial
+            document.getElementById('res-color').textContent = analysis.color_ideal || 'No disponible';
+            document.getElementById('res-tipo').textContent = analysis.tipo_labial || 'No disponible';
+            
+            const colorSwatch = document.getElementById('colorSwatch');
+            if (analysis.color_ideal_hex) {
+                colorSwatch.style.backgroundColor = analysis.color_ideal_hex;
+            } else {
+                colorSwatch.style.backgroundColor = 'transparent';
+            }
+            recommendationCard.classList.remove('hidden');
+
+            // Actualizar Mensaje Personalizado
+            document.getElementById('res-mensaje').textContent = message || 'Gracias por participar en el análisis.';
+            personalMessageCard.classList.remove('hidden');
+            
+            // Lógica Condicional Cruelty-Free
+            resCrueltyFreeHigh.classList.add('hidden');
+            resCrueltyFreeLow.classList.add('hidden');
+
+            if (crueltyFreePreference === 'Muy alta') {
+                resCrueltyFreeHigh.classList.remove('hidden');
+            } else if (crueltyFreePreference === 'Baja') {
+                resCrueltyFreeLow.classList.remove('hidden');
+            }
+            
+            // Mostrar Tarjeta de Feedback
+            feedbackCard.classList.remove('hidden');
+            stars.forEach(star => star.style.pointerEvents = 'auto');
+            
+            // --- LÓGICA DE OBLIGATORIEDAD DE FEEDBACK ---
+            submitBtn.disabled = true;
+            submitBtn.classList.remove('bg-[#f67280]', 'hover:bg-[#e45a69]');
+            submitBtn.classList.add('feedback-required');
+            buttonText.textContent = '¡Califica la sugerencia para continuar!';
+        }
+
+    </script>
+</body>
+</html>
